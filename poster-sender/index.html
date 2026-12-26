@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Poster Sender</title>
+<meta name="claude:search" content="A simple WhatsApp sender for one invitation. Load an Excel list of names and phone numbers, type the message, choose a poster, then tap the Send button beside each number to hand the poster and that person's message to WhatsApp, one chat at a time. Rows are marked as sent, with undo. Navy and teal single-screen tool; also a bulk invite helper or personal broadcast list.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caladea:wght@700&family=Carlito:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1a28);--ink:light-dark(#15233a,#e9eff6);--soft:light-dark(#55637a,#a9b8ca);--line:light-dark(#ccd6e2,#33465e);--navy:light-dark(#1f3a5f,#16304f);--teal:light-dark(#0b7577,#5fd0cd);--onteal:light-dark(#ffffff,#08201f);--wash:light-dark(#e4f1f0,#17333b);--red:light-dark(#a3213a,#ff93a4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Calibri,Carlito,sans-serif;overflow-x:clip}
+h1,h2{font-family:Cambria,Caladea,serif;line-height:1.1;margin:0}h2{font-size:22px}p{margin:0}
+.w{max-width:900px;margin:auto;padding-inline:max(16px,3vw)}
+button,.btn,textarea{font:inherit;font-size:17px;min-height:46px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:9px 14px}
+button,.btn{cursor:pointer;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.go{background:var(--teal);border-color:var(--teal);color:var(--onteal)}
+textarea{width:100%;resize:vertical;line-height:1.4}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.s{color:var(--soft);font-size:15px}.bad{color:var(--red)}
+header{background:var(--navy);color:#fff;padding-block:20px}header h1{font-size:clamp(30px,6vw,44px)}header .s{color:#c9d8ea;margin-top:4px}
+main{padding-block:18px 120px;display:grid;gap:18px}
+.step{background:var(--wash);border-radius:12px;padding:16px;display:grid;gap:10px}
+.step h2 b{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--navy);color:#fff;font:700 17px Calibri,Carlito,sans-serif;margin-right:8px;vertical-align:2px}
+#pImg{max-height:150px;max-width:45%;border-radius:8px;object-fit:contain}
+#next{position:sticky;top:0;z-index:2;background:var(--bg);padding-block:10px;display:grid;gap:8px}
+.big{width:100%;min-height:60px;font-size:19px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--teal)}
+.r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;border-top:1px solid var(--line);padding-block:10px}
+.r b{overflow-wrap:anywhere}.r .btn,.r button{min-width:96px}.done{opacity:.6}
+#toast{position:fixed;inset:auto 12px 14px;margin:auto;max-width:520px;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;z-index:9}#toast button{background:transparent;color:inherit;border-color:currentColor}
+dialog{border:0;border-radius:14px;padding:20px;width:min(480px,calc(100vw - 24px));background:var(--bg);color:var(--ink);box-shadow:0 10px 50px #0007}dialog::backdrop{background:#0b1728aa}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><div class="w"><h1>Poster Sender</h1><p class="s">Excel list, one message, one poster. Tap Send beside each number.</p></div></header>
+<main class="w">
+<section class="step"><h2><b>1</b>Excel list</h2>
+<p id="xT">Choose an Excel or CSV file with a phone number column. A name column is optional. Ten-digit numbers are treated as Indian (+91).</p>
+<div class="row"><button class="go" id="xPick">Choose Excel file</button><button id="xClear" hidden>Clear list</button></div>
+<input id="xF" type="file" accept=".xlsx,.xls,.csv,.txt,text/csv" hidden><p id="xE" class="bad" role="alert"></p></section>
+
+<section class="step"><h2><b>2</b>Message</h2>
+<textarea id="msg" rows="8" placeholder="Dear {name},&#10;&#10;You are cordially invited to ..."></textarea>
+<p class="s">Write {name} where the person’s name should go. If a row has no name, a line made only of {name} is left out and “Dear {name}” becomes “Dear Sir/Madam”.</p></section>
+
+<section class="step"><h2><b>3</b>Poster</h2>
+<div class="row" style="align-items:start"><img id="pImg" alt="Poster preview" hidden><div style="flex:1 1 200px;display:grid;gap:10px"><p id="pT">Choose the invitation card (JPG, PNG or WebP).</p><div class="row"><button class="go" id="pPick">Choose poster</button><button id="pDel" hidden>Remove</button></div></div></div>
+<input id="pF" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+<p class="s">The poster, list and message stay on this phone only.</p></section>
+
+<section id="sendS" class="step" style="background:none;padding:0" hidden>
+<div id="next"></div>
+<p id="how" class="s"></p>
+<div class="row"><button id="show"></button><button id="reset">Clear sent marks</button><button id="retry" hidden>Try direct sharing again</button></div>
+<div id="list"></div></section>
+</main>
+<dialog id="dC"><div style="display:grid;gap:14px"><h2 id="dCH"></h2><p id="dCT"></p><div class="row"><button class="go" id="dCY"></button><button id="dCN">Cancel</button></div></div></dialog>
+<div id="toast" role="status" hidden><span id="tT"></span><button id="tB"></button></div>
+
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const ls=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem('ps-'+k));localStorage.setItem('ps-'+k,JSON.stringify(v))}catch{return null}};
+let L=ls('list')||[],S=ls('sent')||{},onlyLeft=!!ls('left'),shareOK=ls('share')!==false,P=null,PU='',PP=null;
+$('msg').value=ls('msg')??'';
+
+/* phone numbers */
+function num(s){s=String(s??'').trim();if(/\dE\+/i.test(s))return'';s=s.split(/[\/|,;]/)[0];let d=s.replace(/\D/g,'');const plus=/^\(?\+/.test(s);
+ if(!plus){if(d.startsWith('00'))d=d.slice(2);else if(d.length===11&&d[0]==='0')d=d.slice(1);if(d.length===10)return/^[6-9]/.test(d)?'91'+d:''}
+ if(/^910\d{10}$/.test(d))d='91'+d.slice(3);if(d.startsWith('91')&&d.length!==12)return'';
+ return d.length>=(plus?8:11)&&d.length<=15?d:''}
+const nice=p=>/^91\d{10}$/.test(p)?'+91 '+p.slice(2,7)+' '+p.slice(7):'+'+p;
+
+/* Excel */
+let xl;const lib=()=>xl??=new Promise((y,n)=>{const c=document.createElement('script');c.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';c.onload=y;c.onerror=()=>{xl=null;n()};document.head.append(c)});
+async function rowsOf(f){if(/\.(csv|txt)$/i.test(f.name)){const t=await f.text();return t.split(/\r?\n/).map(l=>l.split(l.includes('\t')?'\t':l.includes(',')?',':';').map(x=>x.replace(/^"|"$/g,'').trim()))}
+ await lib();const wb=XLSX.read(await f.arrayBuffer());return wb.SheetNames.flatMap(n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''}).map(r=>r.map(x=>String(x??'').replace(/\s+/g,' ').trim())))}
+function pick(rows){const P_=/mobile|phone|whats|contact|cell|number/i,N_=/name|doctor|guest/i,out=[],seen=new Set();let bad=0,dup=0,hi=-1,ni=-1,li=-1,pi=[];
+ for(let i=0;i<Math.min(15,rows.length);i++){const r=rows[i];if(r.some(x=>P_.test(x)&&!num(x))&&!r.some(num)){hi=i;break}}
+ if(hi>=0){const h=rows[hi];pi=h.map((x,i)=>P_.test(x)&&!N_.test(x)?i:-1).filter(i=>i>=0);ni=h.findIndex(x=>N_.test(x)&&!/last|sur|father|hospital/i.test(x));li=h.findIndex(x=>/last ?name|surname/i.test(x))}
+ for(const r of rows.slice(hi+1)){if(!r.some(Boolean))continue;let p='',n='';
+  if(pi.length)p=pi.map(i=>num(r[i])).find(Boolean)||'';if(!p){const j=r.findIndex(x=>num(x)&&!/[a-z]{3}/i.test(x));if(j>=0)p=num(r[j])}
+  if(ni>=0)n=[r[ni],li>=0&&li!==ni?r[li]:''].filter(Boolean).join(' ');else n=r.find(x=>x&&!num(x)&&/[a-z]/i.test(x)&&!/^\d+\.?$/.test(x))||'';
+  if(!p){bad++;continue}if(seen.has(p)){dup++;continue}seen.add(p);out.push({n:n.slice(0,100),p})}
+ return{out,bad,dup}}
+$('xPick').onclick=()=>$('xF').click();
+$('xF').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('xE').textContent='';$('xT').textContent='Reading '+f.name+'…';
+ try{const{out,bad,dup}=pick(await rowsOf(f));if(!out.length)throw 0;L=out;S={};ls('list',L);ls('sent',S);
+  $('xE').textContent=[bad&&bad+' rows had no valid number and were left out.',dup&&dup+' repeated numbers were left out.'].filter(Boolean).join(' ');draw();toast(out.length+' numbers loaded')}
+ catch{$('xE').textContent='No phone numbers could be read from this file. Check that it has a column of mobile numbers.';draw()}};
+$('xClear').onclick=()=>ask('Clear the list?','The numbers and sent marks are removed from this phone. The message and poster stay.','Clear list',()=>{L=[];S={};ls('list',L);ls('sent',S);draw()});
+
+/* message */
+function text(g){const n=g.n;let t=$('msg').value;
+ if(!n)t=t.split('\n').filter(l=>l.trim()!=='{name}'&&l.trim()!=='{name},').join('\n').replace(/\{name\}/g,'Sir/Madam');
+ return t.replace(/\{name\}/g,n).trim()}
+let mt;$('msg').oninput=()=>{clearTimeout(mt);mt=setTimeout(()=>{ls('msg',$('msg').value);draw()},400)};
+const wa=g=>'https://wa.me/'+g.p+'?text='+encodeURIComponent(text(g));
+
+/* poster, kept in IndexedDB */
+function idb(m,f){return new Promise((y,n)=>{try{const r=indexedDB.open('ps-poster',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onerror=()=>n(r.error);r.onsuccess=()=>{const t=r.result.transaction('p',m),q=f(t.objectStore('p'));t.oncomplete=()=>y(q?.result);t.onerror=t.onabort=()=>n(t.error)}}catch(e){n(e)}})}
+async function png(b){if(b.type==='image/png')return b;const i=await createImageBitmap(b),c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);return await new Promise(r=>c.toBlob(r,'image/png'))}
+function setP(f){if(PU)URL.revokeObjectURL(PU);P=f;PU=f?URL.createObjectURL(f):'';PP=null;if(f)png(f).then(b=>{if(P===f)PP=b}).catch(()=>{})}
+idb('readonly',s=>s.get('poster')).then(r=>{if(r?.blob){setP(new File([r.blob],r.name||'poster',{type:r.type||r.blob.type}));draw()}}).catch(()=>{});
+$('pPick').onclick=()=>$('pF').click();
+$('pF').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!/^image\/(jpeg|png|webp)$/.test(f.type))return toast('Choose a JPG, PNG or WebP picture.');setP(f);draw();
+ try{await idb('readwrite',s=>s.put({name:f.name,type:f.type,blob:f},'poster'));toast('Poster added')}catch{toast('The poster can’t be kept on this phone. Choose it again next time.')}};
+$('pDel').onclick=()=>{setP(null);idb('readwrite',s=>s.delete('poster')).catch(()=>{});draw()};
+let clipOK=null;
+function clipP(){if(!PP)return Promise.resolve(false);try{return Promise.race([navigator.clipboard.write([new ClipboardItem({'image/png':PP})]).then(()=>true),new Promise(r=>setTimeout(()=>r(false),900))]).catch(()=>false)}catch{return Promise.resolve(false)}}
+
+/* sending */
+function mark(g){S[g.p]=Date.now();ls('sent',S);draw();toast((g.n||nice(g.p))+' marked as sent','Undo',()=>{delete S[g.p];ls('sent',S);draw()})}
+async function shareTo(g){try{if(!navigator.canShare?.({files:[P]}))throw{name:'NotAllowedError'};await navigator.share({files:[P],text:text(g)});mark(g)}
+ catch(x){if(x?.name==='AbortError')return;shareOK=false;ls('share',false);draw();toast('This browser can’t share the poster. Use Send: it opens the chat and copies the poster for you to paste.')}}
+/* Send: opens this number's own WhatsApp chat with the message filled in, after copying the poster */
+async function send(e,a,g){e.preventDefault();if(!g)return;if(!$('msg').value.trim()&&!P)return toast('Add a message or a poster first.');
+ const href=a.href;if(P){const ok=await clipP();if(ok!==clipOK){clipOK=ok}}
+ const w=window.open(href,'_blank');if(!w)location.href=href;mark(g)}
+const find=p=>L.find(g=>g.p===p);
+document.addEventListener('click',e=>{const a=e.target.closest('[data-p]');if(a)return send(e,a,find(a.dataset.p));const b=e.target.closest('[data-s]');if(b&&P)shareTo(find(b.dataset.s))});
+$('show').onclick=()=>{onlyLeft=!onlyLeft;ls('left',onlyLeft);draw()};
+$('reset').onclick=()=>ask('Clear all sent marks?','Every number will show as not sent again. Nothing is sent.','Clear marks',()=>{S={};ls('sent',S);draw()});
+$('retry').onclick=()=>{shareOK=true;ls('share',true);draw()};
+
+/* drawing */
+const canS=()=>P&&shareOK&&!!navigator.canShare;
+function draw(){
+ $('xClear').hidden=!L.length;if(L.length&&!$('xT').textContent.startsWith(L.length+''))$('xT').textContent=L.length+' numbers loaded'+(L.some(g=>g.n)?', with names.':'.')+' Choose another file to replace them.';
+ if(!L.length)$('xT').textContent='Choose an Excel or CSV file with a phone number column. A name column is optional. Ten-digit numbers are treated as Indian (+91).';
+ $('pImg').hidden=!PU;if(PU&&$('pImg').src!==PU)$('pImg').src=PU;$('pDel').hidden=!P;$('pPick').textContent=P?'Change poster':'Choose poster';$('pT').textContent=P?P.name:'Choose the invitation card (JPG, PNG or WebP).';
+ $('sendS').hidden=!L.length;if(!L.length)return;
+ const done=L.filter(g=>S[g.p]).length,nx=L.find(g=>!S[g.p]);
+ $('next').innerHTML=`<div class="bar"><i style="width:${done/L.length*100}%"></i></div><p><b>${done} of ${L.length}</b> sent</p>`+(nx?`<a class="btn go big" data-p="${nx.p}" href="${esc(wa(nx))}" target="_blank" rel="noopener">Send to ${esc(nx.n||nice(nx.p))}</a>`+(canS()?`<button data-s="${nx.p}">Share poster instead</button>`:''):'<h2>Everyone on the list is marked as sent</h2>');
+ $('how').textContent=!P?'Each Send opens that person’s own WhatsApp chat with the message filled in. Add a poster above to send it too.'
+  :clipOK===false?'Send opens that person’s own WhatsApp chat with the message filled in, but this browser didn’t let the page copy the poster. Attach it from your gallery, or use Share poster instead and pick the person.'
+  :'Send opens that person’s own WhatsApp chat with the message filled in and copies the poster. In the chat, press and hold the message box and tap Paste to add the poster, then send.'+(canS()?' Share poster instead opens WhatsApp’s share list with both, where you pick the person.':'');
+ $('retry').hidden=!P||shareOK||!navigator.canShare;$('show').textContent=onlyLeft?'Show all':'Show only not sent';
+ const v=onlyLeft?L.filter(g=>!S[g.p]):L;
+ $('list').innerHTML=v.map(g=>`<div class="r${S[g.p]?' done':''}"><div><b>${esc(g.n||'No name')}</b><p class="s">${esc(nice(g.p))}${S[g.p]?' · sent':''}</p></div><div class="row" style="gap:6px;justify-content:end"><a class="btn${S[g.p]?'':' go'}" data-p="${g.p}" href="${esc(wa(g))}" target="_blank" rel="noopener">${S[g.p]?'Again':'Send'}</a>${canS()?`<button data-s="${g.p}" aria-label="Share poster with ${esc(g.n||nice(g.p))}">Share</button>`:''}</div></div>`).join('')||'<p style="padding-block:16px">All numbers are marked as sent.</p>'}
+
+/* small helpers */
+let tt;function toast(t,b,f){$('tT').textContent=t;$('tB').hidden=!b;$('tB').textContent=b||'';$('tB').onclick=()=>{$('toast').hidden=true;f()};$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,7000)}
+function ask(h,t,y,f){$('dCH').textContent=h;$('dCT').textContent=t;$('dCY').textContent=y;$('dCY').onclick=()=>{$('dC').close();f()};$('dC').showModal()}
+$('dCN').onclick=()=>$('dC').close();
+draw();
+}
+</script></body></html>
